@@ -1518,6 +1518,61 @@ def test__get_primary_keys_referenced():
     assert result == expected_result
 
 
+def test__get_primary_keys_referenced_composite_foreign_key():
+    """Test the ``_get_primary_keys_referenced`` with a composite foreign key.
+
+    The function must return a set of tuples when the foreign key is a list of columns.
+    """
+    # Setup
+    data = {
+        'parent': pd.DataFrame({
+            'pk_1': [1, 2, 3, 4],
+            'pk_2': [10, 20, 30, 40],
+            'col_1': [5.0, 6.0, 7.0, 8.0],
+        }),
+        'child': pd.DataFrame({
+            'fk_1': [1, 1, 2, 3, 3],
+            'fk_2': [10, 10, 20, 30, 30],
+            'col_2': [9.0, 9.0, 9.0, 9.0, 9.0],
+        }),
+    }
+
+    metadata = Metadata().load_from_dict({
+        'tables': {
+            'parent': {
+                'columns': {
+                    'pk_1': {'type': 'id'},
+                    'pk_2': {'type': 'id'},
+                    'col_1': {'type': 'numerical'},
+                },
+                'primary_key': ['pk_1', 'pk_2'],
+            },
+            'child': {
+                'columns': {
+                    'fk_1': {'type': 'id'},
+                    'fk_2': {'type': 'id'},
+                    'col_2': {'type': 'numerical'},
+                },
+            },
+        },
+        'relationships': [
+            {
+                'parent_table_name': 'parent',
+                'child_table_name': 'child',
+                'parent_primary_key': ['pk_1', 'pk_2'],
+                'child_foreign_key': ['fk_1', 'fk_2'],
+            },
+        ],
+    })
+
+    # Run
+    result = _get_primary_keys_referenced(data, metadata)
+
+    # Assert
+    expected_result = {'parent': {(1, 10), (2, 20), (3, 30)}}
+    assert result == expected_result
+
+
 def test__subsample_parent_all_reeferenced_before():
     """Test the ``_subsample_parent`` when all primary key were referenced before.
 
@@ -1588,6 +1643,43 @@ def test__subsample_parent_not_all_referenced_before():
     # Assert
     assert len(data['parent']) == 6
     assert set(data['parent']['pk_p']).issubset({1, 2, 3, 4, 6, 7, 8})
+
+
+def test__subsample_parent_composite_primary_key():
+    """Test the ``_subsample_parent`` with a composite primary key.
+
+    In this example:
+    - The primary key ``(5, 50)`` is no longer referenced and should be dropped.
+    - One unreferenced primary key must be dropped to keep the same ratio of
+    referenced/unreferenced primary keys.
+    """
+    # Setup
+    parent_table = pd.DataFrame({
+        'pk_1': [1, 2, 3, 4, 5, 6, 7, 8],
+        'pk_2': [10, 20, 30, 40, 50, 60, 70, 80],
+        'col_2': [16, 17, 18, 19, 20, 21, 22, 23],
+    })
+
+    pk_referenced_before = {(1, 10), (2, 20), (3, 30), (5, 50)}
+    dereferenced_pk = {(5, 50)}
+
+    # Run
+    result = _subsample_parent(
+        parent_table, ['pk_1', 'pk_2'], pk_referenced_before, dereferenced_pk
+    )
+
+    # Assert
+    assert len(result) == 6
+    assert not (result['pk_1'] == 5).any()
+    assert set(map(tuple, result[['pk_1', 'pk_2']].values)) <= {
+        (1, 10),
+        (2, 20),
+        (3, 30),
+        (4, 40),
+        (6, 60),
+        (7, 70),
+        (8, 80),
+    }
 
 
 def test__subsample_ancestors():

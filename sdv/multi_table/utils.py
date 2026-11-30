@@ -518,8 +518,19 @@ def _get_primary_keys_referenced(data, metadata):
     for relationship in relationships:
         parent_table = relationship['parent_table_name']
         child_table = relationship['child_table_name']
-        foreign_key = relationship['child_foreign_key']
-        primary_keys_referenced[parent_table].update(set(data[child_table][foreign_key].unique()))
+        foreign_key = _cast_to_iterable(relationship['child_foreign_key'])
+        if len(foreign_key) == 1:
+            primary_keys_referenced[parent_table].update(
+                set(data[child_table][foreign_key[0]].unique())
+            )
+        else:
+            primary_keys_referenced[parent_table].update(
+                set(
+                    data[child_table][foreign_key]
+                    .drop_duplicates()
+                    .itertuples(index=False, name=None)
+                )
+            )
 
     return primary_keys_referenced
 
@@ -536,8 +547,8 @@ def _subsample_parent(
     Args:
         parent_table (pandas.DataFrame):
             Parent table to subsample.
-        parent_primary_key (str):
-            Name of the primary key of the parent table.
+        parent_primary_key (str or list):
+            Name or list of names of the primary key of the parent table.
         parent_pk_referenced_before (set):
             Set of the primary keys referenced before any subsampling.
         dereferenced_pk_parent (set):
@@ -551,10 +562,18 @@ def _subsample_parent(
     total_dropped = len(dereferenced_pk_parent)
     drop_proportion = total_dropped / total_referenced
 
-    parent_table = parent_table[~parent_table[parent_primary_key].isin(dereferenced_pk_parent)]
-    unreferenced_data = parent_table[
-        ~parent_table[parent_primary_key].isin(parent_pk_referenced_before)
-    ]
+    parent_primary_key = _cast_to_iterable(parent_primary_key)
+    if len(parent_primary_key) == 1:
+        parent_primary_key = parent_primary_key[0]
+        not_dereferenced = ~parent_table[parent_primary_key].isin(dereferenced_pk_parent)
+        is_referenced = parent_table[parent_primary_key].isin(parent_pk_referenced_before)
+    else:
+        parent_index = pd.MultiIndex.from_frame(parent_table[parent_primary_key])
+        not_dereferenced = ~parent_index.isin(dereferenced_pk_parent)
+        is_referenced = parent_index.isin(parent_pk_referenced_before)
+
+    parent_table = parent_table[not_dereferenced]
+    unreferenced_data = parent_table[~is_referenced[not_dereferenced]]
 
     # Randomly drop a proportional amount of never-referenced rows
     unreferenced_data_to_drop = unreferenced_data.sample(frac=drop_proportion)
