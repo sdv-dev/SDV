@@ -34,10 +34,12 @@ def test_get_constraint_dict_and_load_constraint_from_dict(constraint_tuple):
 
     # Run
     constraint_dict = constraint_instance.get_constraint_dict()
-    loaded_constraint = constraint_class.load_constraint_from_dict(constraint_dict['parameters'])
+    loaded_constraint = constraint_class.load_constraint_from_dict(constraint_dict)
 
     # Assert
-    assert constraint_dict == {'class_name': constraint_class_name, 'parameters': constraint_params}
+    assert constraint_dict == {
+        'constraint': {'constraint_class': constraint_class_name, 'parameters': constraint_params}
+    }
     for param, param_value in constraint_params.items():
         instanced_param = getattr(
             constraint_instance, param, getattr(constraint_instance, f'_{param}', None)

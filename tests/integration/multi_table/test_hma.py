@@ -2103,19 +2103,23 @@ def test_get_constraints_and_load_constraints(tmp_path):
 
     assert saved_constraints == [
         {
-            'class_name': 'Inequality',
-            'parameters': {
-                'low_column_name': 'checkin_date',
-                'high_column_name': 'checkout_date',
-                'table_name': 'guests',
-                'strict_boundaries': False,
+            'constraint': {
+                'constraint_class': 'Inequality',
+                'parameters': {
+                    'low_column_name': 'checkin_date',
+                    'high_column_name': 'checkout_date',
+                    'table_name': 'guests',
+                    'strict_boundaries': False,
+                },
             },
         },
         {
-            'class_name': 'FixedCombinations',
-            'parameters': {
-                'column_names': ['city', 'state'],
-                'table_name': 'hotels',
+            'constraint': {
+                'constraint_class': 'FixedCombinations',
+                'parameters': {
+                    'column_names': ['city', 'state'],
+                    'table_name': 'hotels',
+                },
             },
         },
     ]

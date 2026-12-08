@@ -697,32 +697,92 @@ def _validate_constraints_single_table(constraints, synthesizer_fitted):
     return constraints
 
 
-def load_constraint_from_dict(constraint_dict):
-    """Load a constraint from a constraint dictionary.
+def _validate_constraint_dict(constraint_dict):
+    """Validate the `constraint` dict."""
+    required_keys = {'constraint_class', 'parameters'}
+    optional_keys = {'fitted_parameters'}
+    if not isinstance(constraint_dict, dict):
+        raise ValueError('Value for `constraint` must be a dictionary.')
 
-    Args:
-        constraint_dict (dict):
-            A constraint dictionary containing the following keys:
-            - `class_name` (str): The constraint class name.
-            - `parameters` (dict): Dictionary of the parameters used to instantiate the constraint.
-
-    Returns:
-        Instance of `class_name` constraint instantiated with the given `parameters`.
-    """
-    expected_keys = {'class_name', 'parameters'}
-    if not isinstance(constraint_dict, dict) or set(constraint_dict.keys()) != expected_keys:
+    invalid_keys = set(constraint_dict.keys()).difference(required_keys.union(optional_keys))
+    if invalid_keys:
         raise ValueError(
-            'Invalid `constraint_dict`. Expected dictionary with keys `class_name` and '
-            f' `parameters`, got {constraint_dict}.'
+            f'`constraint` dict contains invalid keys: {sorted(list(invalid_keys))}. '
+            'Allowed keys are `constraint_class`, `parameters`, and `fitted_parameters`.'
         )
 
-    class_name = constraint_dict['class_name']
+    missing_keys = required_keys.difference(set(constraint_dict.keys()))
+    if missing_keys:
+        raise ValueError(
+            f'`constraint` dict is misisng required keys {sorted(list(missing_keys))}.'
+        )
+
+    class_name = constraint_dict['constraint_class']
     parameters = constraint_dict['parameters']
     if not isinstance(class_name, str):
         raise ValueError('`class_name` must be a string.')
 
     if not isinstance(parameters, dict):
         raise ValueError('`parameters` must be a dict.')
+
+
+def load_constraint_from_dict(constraint_dict):
+    """Load a constraint from a constraint dictionary.
+
+    Args:
+        constraint_dict (dict):
+            A constraint dictionary containing the following keys:
+            - `business_logic_name` (str, optional): The name of the constraint.
+            - `business_logic_description` (str, optional): A description of the constraint.
+            - `business_logic_validation` (dict, optional): A dictionary pointing to the
+              business validation logic for the constraint.
+                - `module_name` (str): The name of the module containing the validation
+                    function
+                - `function_name` (str): The name of the validation function
+            - `constraint` (dict): A dictionary representing the constraint class.
+                - `constraint_class` (str): The name of the constraint class.
+                - `parameters` (dict): A dictionary of the init parameters used
+                    to create this constraint instance.
+                - `fitted_parameters` (dict, optional): A dictionary of fitted
+                    parameters that should be set for this constraint.
+
+    Returns:
+        Instance of `constraint_class` constraint instantiated with the given `parameters`.
+    """
+    valid_old_keys = {
+        'class_name',
+        'parameters',
+    }
+    valid_keys = {
+        'business_logic_name',
+        'business_logic_description',
+        'business_logic_validation',
+        'constraint',
+    }
+    if not isinstance(constraint_dict, dict):
+        raise ValueError(
+            'Invalid `constraint_dict`. Expected dictionary with keys `constraint`, '
+            '`business_logic_name`, `business_logic_description` and `business_logic_validation`, '
+            f'got {constraint_dict}.'
+        )
+
+    invalid_keys = set(constraint_dict.keys()).difference(valid_keys)
+    if constraint_dict.keys() != valid_old_keys and invalid_keys:
+        raise ValueError(f'`constraint_dict` contains invalid keys: {sorted(list(invalid_keys))}.')
+
+    if 'constraint' in constraint_dict:
+        constraint = constraint_dict['constraint']
+    elif 'class_name' in constraint_dict and 'parameters' in constraint_dict:
+        constraint = {
+            'constraint_class': constraint_dict['class_name'],
+            'parameters': constraint_dict['parameters'],
+        }
+        constraint_dict = {'constraint': constraint}
+    else:
+        raise ValueError('`constraint_dict` is missing required key `constraint`.')
+
+    _validate_constraint_dict(constraint)
+    class_name = constraint['constraint_class']
 
     cag_module = importlib.import_module('sdv.cag')
     try:
@@ -735,7 +795,7 @@ def load_constraint_from_dict(constraint_dict):
     if constraint_class is None:
         raise ValueError(f"Unknown `constraint_class` '{class_name}'.")
 
-    return constraint_class.load_constraint_from_dict(parameters=parameters)
+    return constraint_class.load_constraint_from_dict(constraint_dict)
 
 
 def _load_constraints_from_file(filepath):
