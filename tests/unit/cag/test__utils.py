@@ -358,8 +358,9 @@ def test__validate_constraints_single_table(mock_validate_constraints):
         (
             'Constraint',
             (
-                'Invalid `constraint_dict`. Expected dictionary with keys `class_name` and '
-                ' `parameters`, got Constraint.'
+                'Invalid `constraint_dict`. Expected dictionary with keys `constraint`, '
+                '`business_logic_name`, `business_logic_description` and '
+                '`business_logic_validation`, got Constraint.'
             ),
         ),
         ({'class_name': 0, 'parameters': {}}, '`class_name` must be a string.'),
@@ -388,6 +389,53 @@ def test_load_constraints_from_dict(importlib_mock):
     importlib_mock.import_module.side_effect = lambda module: modules[module]
 
     cag_dict = {
+        'constraint': {
+            'constraint_class': 'mock_constraint',
+            'parameters': {'param1': 0, 'param2': 'a', 'param3': ['a', 'b', 'c']},
+        }
+    }
+    sandbox_dict = {
+        'business_logic_name': 'SandboxConstraint',
+        'constraint': {
+            'constraint_class': 'mock_sandbox_constraint',
+            'parameters': {'param1': 'value', 'param2': 100, 'other': {'x': 'y', 'a': 'z'}},
+        },
+    }
+
+    # Run
+    cag_constraint = load_constraint_from_dict(cag_dict)
+    sandbox_constraint = load_constraint_from_dict(sandbox_dict)
+
+    # Assert
+    cag_mock.mock_constraint.load_constraint_from_dict.assert_called_once_with({
+        'constraint': {
+            'constraint_class': 'mock_constraint',
+            'parameters': {'param1': 0, 'param2': 'a', 'param3': ['a', 'b', 'c']},
+        }
+    })
+    assert cag_constraint == cag_mock.mock_constraint.load_constraint_from_dict.return_value
+    sandbox_mock.mock_sandbox_constraint.load_constraint_from_dict.assert_called_once_with({
+        'business_logic_name': 'SandboxConstraint',
+        'constraint': {
+            'constraint_class': 'mock_sandbox_constraint',
+            'parameters': {'param1': 'value', 'param2': 100, 'other': {'x': 'y', 'a': 'z'}},
+        },
+    })
+    assert sandbox_constraint == (
+        sandbox_mock.mock_sandbox_constraint.load_constraint_from_dict.return_value
+    )
+
+
+@patch('sdv.cag._utils.importlib')
+def test_load_constraints_from_dict_old_style(importlib_mock):
+    """Test utility method for loading old constraints from file."""
+    # Setup
+    cag_mock = Mock(spec=['mock_constraint'])
+    sandbox_mock = Mock(spec=['mock_sandbox_constraint', 'mock_constraint'])
+    modules = {'sdv.cag': cag_mock, 'sdv.cag.sandbox': sandbox_mock}
+    importlib_mock.import_module.side_effect = lambda module: modules[module]
+
+    cag_dict = {
         'class_name': 'mock_constraint',
         'parameters': {'param1': 0, 'param2': 'a', 'param3': ['a', 'b', 'c']},
     }
@@ -401,13 +449,19 @@ def test_load_constraints_from_dict(importlib_mock):
     sandbox_constraint = load_constraint_from_dict(sandbox_dict)
 
     # Assert
-    cag_mock.mock_constraint.load_constraint_from_dict.assert_called_once_with(
-        parameters={'param1': 0, 'param2': 'a', 'param3': ['a', 'b', 'c']}
-    )
+    cag_mock.mock_constraint.load_constraint_from_dict.assert_called_once_with({
+        'constraint': {
+            'constraint_class': 'mock_constraint',
+            'parameters': {'param1': 0, 'param2': 'a', 'param3': ['a', 'b', 'c']},
+        }
+    })
     assert cag_constraint == cag_mock.mock_constraint.load_constraint_from_dict.return_value
-    sandbox_mock.mock_sandbox_constraint.load_constraint_from_dict.assert_called_once_with(
-        parameters={'param1': 'value', 'param2': 100, 'other': {'x': 'y', 'a': 'z'}}
-    )
+    sandbox_mock.mock_sandbox_constraint.load_constraint_from_dict.assert_called_once_with({
+        'constraint': {
+            'constraint_class': 'mock_sandbox_constraint',
+            'parameters': {'param1': 'value', 'param2': 100, 'other': {'x': 'y', 'a': 'z'}},
+        }
+    })
     assert sandbox_constraint == (
         sandbox_mock.mock_sandbox_constraint.load_constraint_from_dict.return_value
     )

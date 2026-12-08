@@ -806,14 +806,16 @@ class TestBaseConstraint:
 
         # Assert
         assert constraint_dict == {
-            'class_name': 'Dummy',
-            'parameters': {
-                'param0': 'required',
-                'param1': None,
-                'param2': 'value',
-                'param3': True,
-                'table_name': 'dummy_table',
-            },
+            'constraint': {
+                'constraint_class': 'Dummy',
+                'parameters': {
+                    'param0': 'required',
+                    'param1': None,
+                    'param2': 'value',
+                    'param3': True,
+                    'table_name': 'dummy_table',
+                },
+            }
         }
 
     def test_to_dict(self):

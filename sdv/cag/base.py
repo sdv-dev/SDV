@@ -72,17 +72,37 @@ class BaseConstraint:
         Returns:
             dict:
                 A dictionary with the following keys:
-                    - `class_name` [str]: The name of the constraint class.
-                    - `parameters` [dict]: A dictionary of the init parameters used to
-                       create this constraint instance.
+                - `business_logic_name` (str, optional): The name of the constraint.
+                - `business_logic_description` (str, optional): A description of the constraint.
+                - `business_logic_validation` (dict, optional): A dictionary pointing to the
+                business validation logic for the constraint.
+                    - `module_name` (str): The name of the module containing the validation
+                        function
+                    - `function_name` (str): The name of the validation function
+                - `constraint` (dict): A dictionary representing the constraint class.
+                    - `constraint_class` (str): The name of the constraint class.
+                    - `parameters` (dict): A dictionary of the init parameters used
+                        to create this constraint instance.
+                    - `fitted_parameters` (dict, optional): A dictionary of fitted
+                        parameters that should be set for this constraint.
         """
+        constraint_dict = {}
+        optional_parameters = [
+            'business_logic_name',
+            'business_logic_description',
+            'business_logic_validation',
+        ]
+        for parameter in optional_parameters:
+            if getattr(self, parameter, None):
+                constraint_dict[parameter] = getattr(self, parameter)
+
         args = inspect.getfullargspec(self.__init__)
         keys = args.args[1:]
-        instanced = {}
+        parameters = {}
         for key in keys:
             if hasattr(self, key) or hasattr(self, f'_{key}'):
-                instanced[key] = getattr(self, key, getattr(self, f'_{key}', None))
-        missing_attrs = list(set(keys) - set(instanced.keys()))
+                parameters[key] = getattr(self, key, getattr(self, f'_{key}', None))
+        missing_attrs = list(set(keys) - set(parameters.keys()))
         if missing_attrs:
             missing_attrs = sorted(missing_attrs)
             raise AttributeError(
@@ -91,18 +111,30 @@ class BaseConstraint:
             )
 
         if self._is_single_table and getattr(self, '_table_name', None) is not None:
-            instanced['table_name'] = self._table_name
+            parameters['table_name'] = self._table_name
 
-        return {'class_name': self.__class__.__name__, 'parameters': instanced}
+        instanced = {'constraint_class': self.__class__.__name__, 'parameters': parameters}
+        constraint_dict['constraint'] = instanced
+        return constraint_dict
 
     def to_dict(self):
         """Return the constraint as a serializable dictionary."""
         return self.get_constraint_dict()
 
     @classmethod
-    def load_constraint_from_dict(cls, parameters):
+    def load_constraint_from_dict(cls, constraint_dict):
         """Uses the given parameters to recreate an instance of the constraint."""
-        return cls(**parameters)
+        parameters = constraint_dict['constraint']['parameters']
+        instance = cls(**parameters)
+        for param in [
+            'business_logic_name',
+            'business_logic_description',
+            'business_logic_validation',
+        ]:
+            if param in constraint_dict:
+                setattr(instance, param, constraint_dict[param])
+
+        return instance
 
     def __init__(self):
         self.metadata = None

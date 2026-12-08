@@ -547,20 +547,24 @@ def test_get_constraints_and_load_constraints(tmp_path, synthesizer_class):
 
     assert saved_constraints == [
         {
-            'class_name': 'Inequality',
-            'parameters': {
-                'low_column_name': 'checkin_date',
-                'high_column_name': 'checkout_date',
-                'table_name': None,
-                'strict_boundaries': False,
-            },
+            'constraint': {
+                'constraint_class': 'Inequality',
+                'parameters': {
+                    'low_column_name': 'checkin_date',
+                    'high_column_name': 'checkout_date',
+                    'table_name': None,
+                    'strict_boundaries': False,
+                },
+            }
         },
         {
-            'class_name': 'FixedCombinations',
-            'parameters': {
-                'column_names': ['has_rewards', 'room_type'],
-                'table_name': None,
-            },
+            'constraint': {
+                'constraint_class': 'FixedCombinations',
+                'parameters': {
+                    'column_names': ['has_rewards', 'room_type'],
+                    'table_name': None,
+                },
+            }
         },
     ]
 
