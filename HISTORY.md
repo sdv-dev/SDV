@@ -1,5 +1,11 @@
 # Release Notes
 
+## v2.2.1 - 2026-12-24
+
+### Bugs Fixed
+
+* Update phone preprocessing for `adventure-works` demo dataset - Issue [#3060](https://github.com/sdv-dev/SDV/issues/3060) by @sarahmish
+
 ## v2.2.0 - 2026-11-6
 
 ### New Features
