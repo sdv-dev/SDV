@@ -92,8 +92,11 @@ def _process_adventure_works(data):
     for table_name, columns in PHONE_COLUMNS.items():
         for column_name in columns:
             col = data[table_name][column_name].astype('string')
-            needs_prefix = col.notna() & ~col.str.startswith('+')
-            data[table_name][column_name] = col.where(~needs_prefix, '+1 ' + col)
+            us_format = col.str.fullmatch(r'\d{3}-\d{3}-\d{4}', na=False)
+            adventureworks_format = col.str.match(r'1\s*\(11\)\s+\d{3}\s+\d{3}-\d{4}', na=False)
+            data[table_name][column_name] = col.where(~us_format, '+1 ' + col).where(
+                ~adventureworks_format, '+' + col
+            )
 
     return data
 
